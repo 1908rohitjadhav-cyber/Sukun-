@@ -1,16 +1,16 @@
 import { Platform } from 'react-native';
 
-// Set this to your computer's local IP (e.g. 192.168.x.x) if testing on a physical phone via Expo Go
-const DEV_HOST = '192.168.1.4'; 
+// Production API URL - Railway backend
+const PRODUCTION_URL = 'https://sukun-backend-production-585d.up.railway.app/api';
 
 export const API_URL = Platform.select({
-  android: `http://${DEV_HOST}:5000/api`,
-  ios: `http://${DEV_HOST}:5000/api`,
-  default: `http://${DEV_HOST}:5000/api`,
+  android: PRODUCTION_URL,
+  ios: PRODUCTION_URL,
+  default: PRODUCTION_URL,
 });
 
 export const STATIC_URL = Platform.select({
-  android: `http://${DEV_HOST}:5000`,
-  ios: `http://${DEV_HOST}:5000`,
-  default: `http://${DEV_HOST}:5000`,
+  android: 'https://sukun-backend-production-585d.up.railway.app',
+  ios: 'https://sukun-backend-production-585d.up.railway.app',
+  default: 'https://sukun-backend-production-585d.up.railway.app',
 });
