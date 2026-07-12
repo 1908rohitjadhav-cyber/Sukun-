@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test JioSaavn Audio Proxy</title>
+</head>
+<body>
+    <h1>Test JioSaavn Audio Proxy</h1>
+    
+    <p>Testing audio playback through backend proxy...</p>
+    
+    <div id="status">Loading...</div>
+    
+    <br>
+    <audio id="player" controls style="width: 100%; max-width: 500px;">
+        Your browser does not support audio.
+    </audio>
+    
+    <script>
+        const testUrl = 'https://aac.saavncdn.com/013/bf5607afdc99d0b6ac8fef1785b5bd7a_320.mp3';
+        const proxyUrl = `http://192.168.1.4:5000/api/jiosaavn/stream?url=${encodeURIComponent(testUrl)}`;
+        
+        const player = document.getElementById('player');
+        const status = document.getElementById('status');
+        
+        console.log('Original URL:', testUrl);
+        console.log('Proxy URL:', proxyUrl);
+        
+        player.src = proxyUrl;
+        
+        player.addEventListener('loadedmetadata', () => {
+            status.textContent = '✅ Audio loaded successfully! Duration: ' + player.duration.toFixed(2) + 's';
+            status.style.color = 'green';
+        });
+        
+        player.addEventListener('error', (e) => {
+            status.textContent = '❌ Error loading audio: ' + player.error.message;
+            status.style.color = 'red';
+            console.error('Audio error:', player.error);
+        });
+        
+        player.addEventListener('playing', () => {
+            console.log('✅ Audio is playing!');
+        });
+    </script>
+</body>
+</html>

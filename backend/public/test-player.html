@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Test - Purple Harmony</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a0033 0%, #4a1475 100%);
+            color: white;
+            padding: 40px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .test-section {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 12px;
+            margin: 20px 0;
+            backdrop-filter: blur(10px);
+        }
+        button {
+            background: #8b5cf6;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #7c3aed;
+        }
+        .status {
+            margin: 15px 0;
+            padding: 10px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+        .success { color: #10b981; }
+        .error { color: #ef4444; }
+        .info { color: #3b82f6; }
+        audio {
+            width: 100%;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎵 Purple Harmony - Audio Test</h1>
+
+    <div class="test-section">
+        <h2>Step 1: Login</h2>
+        <input type="email" id="emailInput" placeholder="Email" value="demo@example.com" 
+               style="padding: 8px; margin: 5px; width: 200px; border-radius: 4px; border: 1px solid #666;">
+        <input type="password" id="passwordInput" placeholder="Password" value="password123" 
+               style="padding: 8px; margin: 5px; width: 200px; border-radius: 4px; border: 1px solid #666;">
+        <button onclick="login()">Login</button>
+        <div id="login-status" class="status">Enter credentials and click login...</div>
+    </div>
+
+    <div class="test-section">
+        <h2>Step 2: Fetch Songs</h2>
+        <button onclick="fetchSongs()">Fetch Songs from API</button>
+        <div id="songs-status" class="status">Login first, then click to fetch songs...</div>
+        <div id="songs-list"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Step 2: Test Audio Playback</h2>
+        <div id="player-status" class="status">Login and select a song above to test...</div>
+        <audio id="audioPlayer" controls></audio>
+    </div>
+
+    <div class="test-section">
+        <h2>Step 3: Test JioSaavn Search</h2>
+        <input type="text" id="jiosaavnQuery" placeholder="Search JioSaavn..." value="biba"
+               style="padding: 8px; margin: 5px; width: 300px; border-radius: 4px; border: 1px solid #666;">
+        <button onclick="searchJioSaavn()">Search</button>
+        <div id="jiosaavn-status" class="status">Enter a song name and click search...</div>
+        <div id="jiosaavn-list"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Logs</h2>
+        <div id="logs" class="status"></div>
+    </div>
+
+    <script>
+        const audioPlayer = document.getElementById('audioPlayer');
+        const songsStatus = document.getElementById('songs-status');
+        const playerStatus = document.getElementById('player-status');
+        const songsList = document.getElementById('songs-list');
+        const logsDiv = document.getElementById('logs');
+        const loginStatus = document.getElementById('login-status');
+        const jiosaavnStatus = document.getElementById('jiosaavn-status');
+        const jiosaavnList = document.getElementById('jiosaavn-list');
+
+        let authToken = '';
+
+        function log(message, type = 'info') {
+            const time = new Date().toLocaleTimeString();
+            const color = type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#3b82f6';
+            logsDiv.innerHTML += `<div style="color: ${color}">[${time}] ${message}</div>`;
+        }
+
+        async function login() {
+            const email = document.getElementById('emailInput').value;
+            const password = document.getElementById('passwordInput').value;
+
+            try {
+                loginStatus.innerHTML = '<span class="info">⏳ Logging in...</span>';
+                log('Attempting login...');
+
+                const response = await fetch('http://localhost:5000/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                authToken = data.token;
+                
+                loginStatus.innerHTML = `<span class="success">✅ Logged in as ${data.user.email}</span>`;
+                log(`✅ Login successful! Token: ${authToken.substring(0, 20)}...`, 'success');
+
+            } catch (error) {
+                loginStatus.innerHTML = `<span class="error">❌ Error: ${error.message}</span>`;
+                log(`❌ Login failed: ${error.message}`, 'error');
+            }
+        }
+
+        async function fetchSongs() {
+            if (!authToken) {
+                songsStatus.innerHTML = '<span class="error">❌ Please login first!</span>';
+                return;
+            }
+
+            try {
+                songsStatus.innerHTML = '<span class="info">⏳ Fetching songs...</span>';
+                log('Fetching songs from /api/songs');
+
+                const response = await fetch('http://localhost:5000/api/songs', {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const songs = await response.json();
+                log(`✅ Fetched ${songs.length} songs`, 'success');
+                
+                songsStatus.innerHTML = `<span class="success">✅ Found ${songs.length} songs</span>`;
+
+                // Display songs as buttons
+                songsList.innerHTML = songs.map(song => `
+                    <button onclick="testSong('${song.id}', '${song.title.replace(/'/g, "\\'")}', '${song.artist.replace(/'/g, "\\'")}')">
+                        🎵 ${song.title} - ${song.artist}
+                    </button>
+                `).join('<br>');
+
+            } catch (error) {
+                songsStatus.innerHTML = `<span class="error">❌ Error: ${error.message}</span>`;
+                log(`❌ Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function searchJioSaavn() {
+            const query = document.getElementById('jiosaavnQuery').value;
+            
+            if (!query.trim()) {
+                jiosaavnStatus.innerHTML = '<span class="error">❌ Please enter a search term</span>';
+                return;
+            }
+
+            try {
+                jiosaavnStatus.innerHTML = '<span class="info">⏳ Searching JioSaavn...</span>';
+                log(`Searching JioSaavn for: ${query}`);
+
+                const response = await fetch(`http://localhost:5000/api/jiosaavn/search?q=${encodeURIComponent(query)}&limit=10`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                log(`✅ Found ${data.results.length} songs from JioSaavn`, 'success');
+                
+                jiosaavnStatus.innerHTML = `<span class="success">✅ Found ${data.results.length} songs from JioSaavn</span>`;
+
+                // Display JioSaavn songs
+                jiosaavnList.innerHTML = data.results.map(song => `
+                    <div style="background: rgba(0,0,0,0.2); padding: 10px; margin: 5px 0; border-radius: 6px;">
+                        <img src="${song.image_url}" style="width: 50px; height: 50px; float: left; margin-right: 10px; border-radius: 4px;">
+                        <div style="overflow: hidden;">
+                            <strong>${song.title}</strong><br>
+                            <small style="color: #aaa;">${song.singers}</small><br>
+                            <small style="color: #888;">${song.album} • ${song.year || 'N/A'}</small>
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (error) {
+                jiosaavnStatus.innerHTML = `<span class="error">❌ Error: ${error.message}</span>`;
+                log(`❌ JioSaavn search failed: ${error.message}`, 'error');
+            }
+        }
+
+        function testSong(songId, title, artist) {
+            const streamUrl = `http://localhost:5000/api/songs/stream/${songId}`;
+            
+            log(`Testing: ${title} - ${artist}`);
+            log(`Stream URL: ${streamUrl}`);
+            
+            playerStatus.innerHTML = `<span class="info">⏳ Loading: ${title}...</span>`;
+
+            audioPlayer.src = streamUrl;
+
+            audioPlayer.onloadedmetadata = () => {
+                playerStatus.innerHTML = `<span class="success">✅ Loaded: ${title} (${audioPlayer.duration.toFixed(1)}s)</span>`;
+                log(`✅ Audio loaded successfully (duration: ${audioPlayer.duration.toFixed(1)}s)`, 'success');
+            };
+
+            audioPlayer.oncanplay = () => {
+                log('✅ Audio can play', 'success');
+            };
+
+            audioPlayer.onerror = (e) => {
+                const errorCode = audioPlayer.error?.code;
+                const errorMessage = audioPlayer.error?.message || 'Unknown error';
+                playerStatus.innerHTML = `<span class="error">❌ Error Code ${errorCode}: ${errorMessage}</span>`;
+                log(`❌ Audio error (code ${errorCode}): ${errorMessage}`, 'error');
+            };
+
+            audioPlayer.onended = () => {
+                log('🎵 Playback completed');
+            };
+
+            // Auto-play
+            audioPlayer.play().then(() => {
+                log('▶️ Playing...', 'success');
+            }).catch(err => {
+                log(`⚠️ Autoplay blocked: ${err.message}`, 'error');
+            });
+        }
+
+        // Auto-login on load
+        window.onload = () => {
+            log('Page loaded', 'success');
+            log('Click "Login" button to authenticate...');
+        };
+    </script>
+</body>
+</html>

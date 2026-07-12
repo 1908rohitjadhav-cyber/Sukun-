@@ -1,0 +1,10 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const historyController_1 = require("../controllers/historyController");
+const auth_1 = require("../middleware/auth");
+const router = (0, express_1.Router)();
+router.use(auth_1.authenticateJWT);
+router.post('/', historyController_1.addToHistory);
+router.get('/', historyController_1.getHistory);
+exports.default = router;

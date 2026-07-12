@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>YouTube Audio Test - Purple Harmony</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 50px auto;
+      padding: 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+    .container {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 30px;
+      border-radius: 15px;
+      backdrop-filter: blur(10px);
+    }
+    h1 { margin-top: 0; }
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin: 20px 0;
+    }
+    input {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    button {
+      padding: 12px 24px;
+      background: #764ba2;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: bold;
+    }
+    button:hover { background: #5a3a7f; }
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    .results {
+      margin-top: 20px;
+    }
+    .song-item {
+      background: rgba(255, 255, 255, 0.15);
+      padding: 15px;
+      margin: 10px 0;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+    .song-item img {
+      width: 80px;
+      height: 80px;
+      border-radius: 8px;
+      object-fit: cover;
+    }
+    .song-info {
+      flex: 1;
+    }
+    .song-title {
+      font-weight: bold;
+      font-size: 18px;
+      margin-bottom: 5px;
+    }
+    .song-artist {
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 14px;
+    }
+    .play-btn {
+      padding: 10px 20px;
+      background: #4CAF50;
+      border-radius: 8px;
+    }
+    .play-btn:hover {
+      background: #45a049;
+    }
+    .player {
+      margin-top: 20px;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 10px;
+      display: none;
+    }
+    .player.active {
+      display: block;
+    }
+    audio {
+      width: 100%;
+      margin-top: 10px;
+    }
+    .status {
+      margin: 10px 0;
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .error {
+      background: rgba(255, 0, 0, 0.3);
+    }
+    .success {
+      background: rgba(0, 255, 0, 0.3);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎵 YouTube Audio Streaming Test</h1>
+    <p>Search for songs and play full-length audio from YouTube!</p>
+
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Search for a song..." value="starfall">
+      <button id="searchBtn" onclick="searchSongs()">Search</button>
+    </div>
+
+    <div id="status" class="status" style="display:none;"></div>
+
+    <div id="results" class="results"></div>
+
+    <div id="player" class="player">
+      <div class="song-title" id="nowPlayingTitle">Loading...</div>
+      <div class="song-artist" id="nowPlayingArtist"></div>
+      <audio id="audioPlayer" controls></audio>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'http://192.168.1.4:5000';
+    let currentAudio = null;
+
+    function showStatus(message, isError = false) {
+      const status = document.getElementById('status');
+      status.textContent = message;
+      status.className = 'status ' + (isError ? 'error' : 'success');
+      status.style.display = 'block';
+      setTimeout(() => {
+        status.style.display = 'none';
+      }, 5000);
+    }
+
+    async function searchSongs() {
+      const query = document.getElementById('searchInput').value;
+      const btn = document.getElementById('searchBtn');
+      const results = document.getElementById('results');
+
+      if (!query.trim()) {
+        showStatus('Please enter a search query', true);
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Searching...';
+      results.innerHTML = '<p>Searching YouTube...</p>';
+
+      try {
+        console.log('Searching for:', query);
+        const response = await fetch(`${API_URL}/api/youtube/search?q=${encodeURIComponent(query)}&limit=5`);
+        
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        console.log('Search results:', data);
+
+        if (data.results.length === 0) {
+          results.innerHTML = '<p>No songs found. Try a different search!</p>';
+          showStatus('No results found', true);
+          return;
+        }
+
+        showStatus(`Found ${data.results.length} songs!`);
+        
+        results.innerHTML = data.results.map(song => `
+          <div class="song-item">
+            <img src="${song.thumbnail}" alt="${song.title}">
+            <div class="song-info">
+              <div class="song-title">${song.title}</div>
+              <div class="song-artist">${song.artist} • ${formatDuration(song.duration)}</div>
+            </div>
+            <button class="play-btn" onclick="playSong('${song.videoId}', '${escapeHtml(song.title)}', '${escapeHtml(song.artist)}')">
+              ▶ Play
+            </button>
+          </div>
+        `).join('');
+
+      } catch (error) {
+        console.error('Search error:', error);
+        results.innerHTML = `<p style="color: #ff6b6b;">Error: ${error.message}</p>`;
+        showStatus('Search failed: ' + error.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Search';
+      }
+    }
+
+    async function playSong(videoId, title, artist) {
+      const player = document.getElementById('player');
+      const audio = document.getElementById('audioPlayer');
+      const titleEl = document.getElementById('nowPlayingTitle');
+      const artistEl = document.getElementById('nowPlayingArtist');
+
+      showStatus('Getting audio URL from YouTube...');
+
+      titleEl.textContent = title;
+      artistEl.textContent = artist;
+      player.classList.add('active');
+
+      try {
+        console.log('Getting audio URL for video:', videoId);
+        
+        // Get the direct audio URL from backend
+        const response = await fetch(`${API_URL}/api/youtube/audio/${videoId}`);
+        
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        
+        const data = await response.json();
+        console.log('Audio data:', data);
+        console.log('Audio format:', data.format);
+
+        if (!data.audioUrl) {
+          throw new Error('No audio URL returned');
+        }
+
+        // Play directly from YouTube's CDN
+        const audioUrl = data.audioUrl;
+        console.log('Playing from URL:', audioUrl.substring(0, 100) + '...');
+
+        audio.src = audioUrl;
+        audio.load();
+        
+        audio.onloadedmetadata = () => {
+          console.log('Audio loaded, duration:', audio.duration);
+          showStatus('▶ Playing: ' + title);
+        };
+
+        audio.onerror = (e) => {
+          console.error('Audio error:', e);
+          console.error('Error code:', audio.error?.code);
+          console.error('Error message:', audio.error?.message);
+          showStatus('Playback error: ' + (audio.error?.message || 'Unknown error'), true);
+        };
+
+        await audio.play();
+        console.log('Playback started successfully!');
+
+      } catch (error) {
+        console.error('Play error:', error);
+        showStatus('Failed to play: ' + error.message, true);
+      }
+    }
+
+    function formatDuration(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${mins}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    function escapeHtml(text) {
+      return text.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    // Auto-search on Enter key
+    document.getElementById('searchInput').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        searchSongs();
+      }
+    });
+
+    // Auto-search "starfall" on page load
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        console.log('Auto-searching for starfall...');
+        searchSongs();
+      }, 500);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Audio Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 40px;
+            background: #1a1a2e;
+            color: white;
+        }
+        audio {
+            width: 100%;
+            margin: 20px 0;
+        }
+        button {
+            padding: 12px 24px;
+            margin: 10px 5px;
+            background: #7c3aed;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #6d28d9;
+        }
+        .log {
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .success { color: #10b981; }
+        .error { color: #ef4444; }
+        .info { color: #3b82f6; }
+    </style>
+</head>
+<body>
+    <h1>🎵 Direct MP3 Stream Test</h1>
+    <p>This tests the MP3 file directly without any authentication.</p>
+
+    <h3>Test 1: Direct Audio Tag</h3>
+    <audio id="audio1" controls>
+        <source src="/uploads/songs/starfall.mp3" type="audio/mpeg">
+        Your browser does not support audio.
+    </audio>
+
+    <h3>Test 2: Via Stream API</h3>
+    <audio id="audio2" controls></audio>
+    <br>
+    <button onclick="testStream()">Load via Stream API</button>
+    <button onclick="testDirect()">Load Direct File</button>
+
+    <div class="log" id="log"></div>
+
+    <script>
+        const log = (msg, type = 'info') => {
+            const time = new Date().toLocaleTimeString();
+            const color = type === 'success' ? 'success' : type === 'error' ? 'error' : 'info';
+            document.getElementById('log').innerHTML += 
+                `<div class="${color}">[${time}] ${msg}</div>`;
+        };
+
+        const audio1 = document.getElementById('audio1');
+        const audio2 = document.getElementById('audio2');
+
+        // Audio 1 events
+        audio1.addEventListener('loadedmetadata', () => {
+            log('✅ Audio 1 (direct): Loaded metadata, duration: ' + audio1.duration.toFixed(2) + 's', 'success');
+        });
+
+        audio1.addEventListener('error', (e) => {
+            log('❌ Audio 1 (direct): Error code ' + audio1.error.code + ': ' + audio1.error.message, 'error');
+        });
+
+        audio1.addEventListener('canplay', () => {
+            log('✅ Audio 1 (direct): Can play', 'success');
+        });
+
+        // Audio 2 events
+        audio2.addEventListener('loadedmetadata', () => {
+            log('✅ Audio 2 (dynamic): Loaded metadata, duration: ' + audio2.duration.toFixed(2) + 's', 'success');
+        });
+
+        audio2.addEventListener('error', (e) => {
+            log('❌ Audio 2 (dynamic): Error code ' + audio2.error.code + ': ' + audio2.error.message, 'error');
+        });
+
+        audio2.addEventListener('canplay', () => {
+            log('✅ Audio 2 (dynamic): Can play', 'success');
+        });
+
+        async function testStream() {
+            log('Testing via stream API...', 'info');
+            
+            try {
+                // Get first song ID
+                const response = await fetch('/api/songs');
+                const songs = await response.json();
+                
+                if (songs.length > 0) {
+                    const songId = songs[0].id;
+                    const streamUrl = `/api/songs/stream/${songId}`;
+                    
+                    log(`Loading stream: ${streamUrl}`, 'info');
+                    audio2.src = streamUrl;
+                    audio2.load();
+                } else {
+                    log('❌ No songs found in database', 'error');
+                }
+            } catch (err) {
+                log('❌ Error: ' + err.message, 'error');
+            }
+        }
+
+        function testDirect() {
+            log('Loading direct file: /uploads/songs/starfall.mp3', 'info');
+            audio2.src = '/uploads/songs/starfall.mp3';
+            audio2.load();
+        }
+
+        window.onload = () => {
+            log('Page loaded. Audio 1 will auto-load from /uploads/songs/starfall.mp3', 'info');
+            log('Use buttons to test Audio 2 with different methods.', 'info');
+        };
+    </script>
+</body>
+</html>
