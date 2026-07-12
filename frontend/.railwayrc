@@ -1,0 +1,3 @@
+ROOT_DIR=frontend
+BUILD_COMMAND=npm run build
+START_COMMAND=npm start
